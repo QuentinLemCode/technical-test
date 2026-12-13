@@ -1,0 +1,12 @@
+# Files sent to Cloud Build by infra/deploy.sh (gcloud builds submit)
+.git
+**/node_modules
+**/dist
+**/.env
+openapi.json
+backend/data
+backend/pokemons-markdown
+infra/.terraform
+infra/*.tfstate*
+infra/terraform.tfvars
+.DS_Store

@@ -1,0 +1,4 @@
+# cp terraform.tfvars.example terraform.tfvars (git-ignored)
+project_id = "my-gcp-project"
+region     = "europe-west1"
+# image_tag is passed by deploy.sh (the git commit)

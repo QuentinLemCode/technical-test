@@ -1,0 +1,18 @@
+# Builds and pushes both images. Run by deploy.sh, with the repository root as build context.
+steps:
+  # Used by the API service and by the import job
+  - id: api
+    name: gcr.io/cloud-builders/docker
+    args: ["build", "-f", "backend/Dockerfile", "-t", "${_REGISTRY}/api:${_TAG}", "."]
+  - id: web
+    name: gcr.io/cloud-builders/docker
+    waitFor: ["-"]
+    args: ["build", "-f", "web-app/Dockerfile", "-t", "${_REGISTRY}/web:${_TAG}", "."]
+
+images:
+  - "${_REGISTRY}/api:${_TAG}"
+  - "${_REGISTRY}/web:${_TAG}"
+
+options:
+  # Required when the build runs with its own service account
+  logging: CLOUD_LOGGING_ONLY
