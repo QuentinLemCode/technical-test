@@ -1,0 +1,54 @@
+# Full stack in one command: docker compose up --build  →  http://localhost:8080 (WEB_PORT to change it)
+# Local development only needs the database: docker compose up -d db  (then npm run dev in backend/)
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: pokebattle
+      POSTGRES_PASSWORD: pokebattle
+      POSTGRES_DB: pokebattle
+    ports:
+      # For `npm run dev` on the host (DB_PORT if 5432 is already taken)
+      - "${DB_PORT:-5432}:5432"
+    volumes:
+      # The Pokédex survives `docker compose down`
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "pokebattle"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    env_file:
+      - path: backend/.env
+        required: false
+    environment:
+      DATABASE_URL: postgres://pokebattle:pokebattle@db:5432/pokebattle
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:3001/ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+    restart: unless-stopped
+
+  web:
+    build:
+      context: .
+      dockerfile: web-app/Dockerfile
+    ports:
+      - "${WEB_PORT:-8080}:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  postgres-data:
