@@ -1,43 +1,47 @@
-
+import compression from 'compression'
 import cors from 'cors'
 import express from 'express'
-
-import { createServer } from 'http'
-import { PokemonController } from './controllers/PokemonController'
+import helmet from 'helmet'
+import { config } from './config'
+import { BattleController } from './controllers/BattleController'
+import { ChatController } from './controllers/ChatController'
 import { ContentController } from './controllers/ContentsController'
+import { PokemonController } from './controllers/PokemonController'
+import { errorHandler } from './errors'
+import { chatbot } from './services/chatbot'
+import { getImportStatus } from './services/pokedexImport'
+import type { HealthResponse } from './types'
 
-/** App */
-const app = express()
+export function createApp() {
+	const app = express()
 
-app.disable('x-powered-by')
-const httpServer = createServer(app)
+	app.disable('x-powered-by')
+	// Gives the real client IP to the rate limiter
+	app.set('trust proxy', config.TRUST_PROXY)
+	app.use(helmet())
+	// Chat headers read by the browser (see ChatController)
+	app.use(cors({ origin: config.corsOrigins, exposedHeaders: ['X-Session-Id', 'X-Pokedex-Facts'] }))
+	app.use(express.json({ limit: '100kb' }))
 
-app.set('trust proxy', 1)
-app.use(cors({
-	origin: true,
-	credentials: true,
-	exposedHeaders: ['set-cookie']
-}))
+	// Compress JSON and Markdown (the full Pokédex is ~1 MB, ~100 KB gzipped).
+	// Not on /battles and /chat: compression would buffer the LLM stream.
+	app.use('/pokemons', compression(), PokemonController)
+	app.use('/contents', compression(), ContentController)
+	app.use('/battles', BattleController)
+	app.use('/chat', ChatController)
 
-/**
- * Body parser
- */
-app.use(express.json({ limit: '50mb' }))
-app.use(express.urlencoded({ extended: true }))
+	app.get('/ping', (_req, res) => {
+		res.status(200).send('pong')
+	})
+	app.get('/health', async (_req, res) => {
+		const body: HealthResponse = { status: 'ok', llm: chatbot.mode, import: await getImportStatus() }
+		res.json(body)
+	})
 
-/**
- * Routes
- */
-app.use('/pokemons', PokemonController)
-app.use('/contents', ContentController)
-app.get('/ping', (_req, res) => res.status(200).send('pong'))
+	app.use((_req, res) => {
+		res.status(404).json({ error: 'Route not found' })
+	})
+	app.use(errorHandler)
 
-
-/* -------------------------- Start the application ------------------------- */
-
-/**
- * Start server
- */
-httpServer.listen(3001, () => {
-	console.log('Server started on port:', 3001)
-})
+	return app
+}

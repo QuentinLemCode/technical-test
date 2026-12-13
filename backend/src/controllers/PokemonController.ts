@@ -1,74 +1,39 @@
-import { type Request, type Response, Router } from 'express'
-import { fetchPokemon } from '../services/pokeapi'
+import { Router } from 'express'
+import { z } from 'zod'
+import { getPokemon, listPokemons } from '../services/pokedex'
+import { getImportStatus, restartImport } from '../services/pokedexImport'
+import type { PokemonListResponse } from '../types'
 
 const PokemonController = Router()
 
-export interface PokemonType {
-	name: string;
-	image: string;
-}
+export const IdParam = z.coerce.number({ error: 'The id must be a number' })
 
-export interface StatBlock {
-	HP: number;
-	attack: number;
-	defense: number;
-	special_attack: number;
-	special_defense: number;
-	speed: number;
-}
+/**
+ * Every Pokémon stored so far, with the import progress.
+ * The web app polls this route while the import is running.
+ * @route GET /pokemons
+ */
+PokemonController.get('/', async (_req, res) => {
+	const [status, pokemons] = await Promise.all([getImportStatus(), listPokemons()])
+	const body: PokemonListResponse = { import: status, pokemons }
+	res.json(body)
+})
 
-export type DamageRelation =
-	| "neutral"
-	| "resistant"
-	| "twice_resistant"
-	| "vulnerable"
-	| "twice_vulnerable"
-	| "immune";
+/**
+ * Restart a failed import
+ * @route POST /pokemons/import
+ */
+PokemonController.post('/import', async (_req, res) => {
+	restartImport()
+	res.status(202).json(await getImportStatus())
+})
 
-export interface Resistance {
-	name: string;
-	damage_multiplier: number;
-	damage_relation: DamageRelation;
-}
-
-export interface Ability {
-	name: string;
-	slug: string;
-}
-
-export interface Evolution {
-	name: string;
-	pokedexId: number;
-}
-
-export interface Pokemon {
-	id: number;
-	pokedexId: number;
-	name: string;
-	image: string;
-	sprite: string;
-	slug: string;
-	stats: StatBlock;
-	apiTypes: PokemonType[];
-	apiGeneration: number;
-	apiResistances: Resistance[];
-	resistanceModifyingAbilitiesForApi: Ability;
-	apiEvolutions: Evolution[];
-	apiPreEvolution: string | "none";
-	apiResistancesWithAbilities: Resistance[];
-}
-
-
-PokemonController.get(
-	'/:id',
-	async (req: Request, res: Response) => {
-		const { id } = req.params
-
-		console.log('coucou')
-		const pokemon = await fetchPokemon(id)
-
-		return res.status(200).send({pokemon})
-	}
-)
+/**
+ * @route GET /pokemons/:id
+ */
+PokemonController.get('/:id', async (req, res) => {
+	const pokemon = await getPokemon(IdParam.parse(req.params.id))
+	res.json({ pokemon })
+})
 
 export { PokemonController }
