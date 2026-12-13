@@ -51,3 +51,15 @@ __pycache__
 
 # Eslint
 .eslintcache
+# Local data and generated files
+backend/data
+backend/pokemons-markdown
+# Private API spec (behind a login)
+openapi.json
+# Terraform (the lock file is committed)
+infra/.terraform
+infra/*.tfstate*
+infra/terraform.tfvars
+
+# macOS
+.DS_Store
